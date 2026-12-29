@@ -55,7 +55,7 @@ function resetGame() {
 }
 
 function updateUI() {
-  document.getElementById('hearts').textContent = '🖤'.repeat(lives) + '🐱'.repeat(3 - lives);
+  ddocument.getElementById('hearts').textContent = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
   document.getElementById('score').textContent = score;
 }
 
@@ -76,7 +76,7 @@ function spawnObject() {
     caquiHintLane = l;
     caquiHintTimer = 90;
     const hintEl = document.getElementById('caqui-hint');
-    hintEl.textContent = `🐱 ${l === 0 ? '←' : l === 1 ? '↑' : '→'}`;
+   hintEl.textContent = `🐱 ${l === 0 ? '←' : l === 1 ? '↑' : '→'}`;
     hintEl.style.opacity = '1';
   }
 }
