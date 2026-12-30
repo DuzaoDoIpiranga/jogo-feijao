@@ -186,12 +186,13 @@
         return a;
       } catch (e) { return null; }
     }
-const somLatido = makeAudio('latido.mp3');
-const somMiado = makeAudio('miado.mp3');
-const somWhoosh = makeAudio('whoosh.mp3');
-const somTropeco = makeAudio('tropeco.mp3');
-const somGameOver = makeAudio('gameover.mp3');
-const somMusica = makeAudio('musical.mp3'); // ou musica.mp3, conforme o nome do arquivo
+const somLatido   = makeAudio('sons/latido.mp3');
+const somMiado    = makeAudio('sons/miado.mp3');
+const somWhoosh   = makeAudio('sons/whoosh.mp3');
+const somTropeco  = makeAudio('sons/tropeco.mp3');
+const somGameOver = makeAudio('sons/gameover.mp3');
+const somMusica   = makeAudio('sons/musical.mp3');
+if (somMusica) somMusica.loop = true;
     if (somMusica) somMusica.loop = true;
 
     function tocar(audio) {
