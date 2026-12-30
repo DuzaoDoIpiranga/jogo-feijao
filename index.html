@@ -165,10 +165,16 @@
     let lane = 1;
     const LANE_COUNT = 3;
 
-    const player = { x: 0, y: 0, w: 70, h: 70, targetX: 0 };
+    const player = {
+      x: 0, y: 0, w: 70, h: 70, targetX: 0,
+      bob: 0, blinkTimer: 0, blink: false,
+      invencivel: 0, // frames de invencibilidade após bater
+      earUp: 0 // 0 = normal, 1 = feliz, -1 = triste
+    };
 
     let objects = [];
     let particles = [];
+    let trail = []; // rastro de poeira do Feijão
     let baseSpeed = 2.2;
     let spawnTimer = 0;
     let spawnInterval = 55;
@@ -178,40 +184,39 @@
 
     let touchStartX = 0;
 
-    // ===== SONS (placeholders — se o arquivo não existir, não quebra) =====
+    // ===== SONS =====
     function makeAudio(src) {
       try {
         const a = new Audio(src);
-       a.addEventListener('error', () => console.warn('Falha ao carregar áudio:', src));
+        a.addEventListener('error', () => console.warn('Falha ao carregar áudio:', src));
         return a;
       } catch (e) { return null; }
     }
-const somLatido   = makeAudio('sounds/latido.mp3');
-const somMiado    = makeAudio('sounds/miado.mp3');
-const somWhoosh   = makeAudio('sounds/whoosh.mp3');
-const somTropeco  = makeAudio('sounds/tropeco.mp3');
-const somGameOver = makeAudio('sounds/gameover.mp3');
-const somMusica   = makeAudio('sounds/musical.mp3');
+    const somLatido = makeAudio('sounds/latido.mp3');
+    const somMiado = makeAudio('sounds/miado.mp3');
+    const somWhoosh = makeAudio('sounds/whoosh.mp3');
+    const somTropeco = makeAudio('sounds/tropeco.mp3');
+    const somGameOver = makeAudio('sounds/gameover.mp3');
+    const somMusica = makeAudio('sounds/musical.mp3');
     if (somMusica) somMusica.loop = true;
+
+    let audioDesbloqueado = false;
+    function desbloquearAudio() {
+      if (audioDesbloqueado) return;
+      audioDesbloqueado = true;
+      [somLatido, somMiado, somWhoosh, somTropeco, somGameOver].forEach(a => {
+        if (!a) return;
+        a.muted = true;
+        a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
+                .catch(() => { a.muted = false; });
+      });
+    }
 
     function tocar(audio) {
       if (!audio) return;
       try { audio.currentTime = 0; audio.play().catch(() => {}); } catch (e) {}
     }
 
-    let audioDesbloqueado = false;
-function desbloquearAudio() {
-  if (audioDesbloqueado) return;
-  audioDesbloqueado = true;
-  [somLatido, somMiado, somWhoosh, somTropeco, somGameOver].forEach(a => {
-    if (!a) return;
-    a.muted = true;
-    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
-            .catch(() => { a.muted = false; });
-  });
-}
-
-    // ===== VIBRAÇÃO =====
     function vibrar(ms) {
       if (navigator.vibrate) {
         try { navigator.vibrate(ms); } catch (e) {}
@@ -230,6 +235,7 @@ function desbloquearAudio() {
       lane = 1;
       objects = [];
       particles = [];
+      trail = [];
       baseSpeed = 2.2;
       spawnTimer = 0;
       spawnInterval = 55;
@@ -238,6 +244,11 @@ function desbloquearAudio() {
       player.x = laneX(1);
       player.targetX = player.x;
       player.y = H - 90;
+      player.bob = 0;
+      player.blink = false;
+      player.blinkTimer = 0;
+      player.invencivel = 0;
+      player.earUp = 0;
       updateUI();
     }
 
@@ -245,6 +256,15 @@ function desbloquearAudio() {
       document.getElementById('hearts').textContent = '❤️'.repeat(lives) + '🖤'.repeat(3 - lives);
       document.getElementById('score').textContent = score;
       document.getElementById('best-score-start').textContent = bestScore;
+    }
+
+    // ===== TIPOS DE SOMBRIO =====
+    function escolherTipoSombrio() {
+      // A partir de 1000 pontos, chance de SomBrio Grande
+      if (score >= 1000 && Math.random() < 0.35) return 'grande';
+      // A partir de 500 pontos, chance de SomBrio Rápido
+      if (score >= 500 && Math.random() < 0.5) return 'rapido';
+      return 'comum';
     }
 
     function spawnObject() {
@@ -255,10 +275,27 @@ function desbloquearAudio() {
       else type = 'pedra';
 
       const l = Math.floor(Math.random() * LANE_COUNT);
-      const w = type === 'fofu' ? 42 : (type === 'sombrio' ? 50 : 55);
-      const h = type === 'fofu' ? 42 : (type === 'sombrio' ? 50 : 50);
+      let w = type === 'fofu' ? 42 : (type === 'sombrio' ? 50 : 55);
+      let h = type === 'fofu' ? 42 : (type === 'sombrio' ? 50 : 50);
+      let subtipo = null;
+      let speed = baseSpeed;
+      let health = 1;
+      let dano = 1;
 
-      objects.push({ type, lane: l, y: -60, w, h, speed: baseSpeed });
+      if (type === 'sombrio') {
+        subtipo = escolherTipoSombrio();
+        if (subtipo === 'rapido') {
+          speed = baseSpeed * 1.6;
+          w = 40; h = 40;
+        } else if (subtipo === 'grande') {
+          speed = baseSpeed * 0.8;
+          w = 70; h = 70;
+          health = 2;
+          dano = 2;
+        }
+      }
+
+      objects.push({ type, subtipo, lane: l, y: -60, w, h, speed, health, dano, pulse: Math.random() * Math.PI * 2 });
 
       if (type !== 'fofu' && Math.random() < 0.7) {
         caquiHintLane = l;
@@ -270,12 +307,13 @@ function desbloquearAudio() {
       }
     }
 
-    function addParticles(x, y, color, count) {
+    function addParticles(x, y, color, count, spread) {
+      spread = spread || 4;
       for (let i = 0; i < count; i++) {
         particles.push({
           x, y,
-          vx: (Math.random() - 0.5) * 4,
-          vy: (Math.random() - 0.5) * 4,
+          vx: (Math.random() - 0.5) * spread,
+          vy: (Math.random() - 0.5) * spread,
           life: 0.4 + Math.random() * 0.3,
           color
         });
@@ -296,7 +334,27 @@ function desbloquearAudio() {
       baseSpeed += 0.0008;
       spawnInterval = Math.max(28, 55 - score * 0.15);
 
+      // Feijão: movimento suave + balanço de corrida
       player.x += (player.targetX - player.x) * 0.25;
+      player.bob += delta * 12;
+      if (player.invencivel > 0) player.invencivel--;
+      if (player.earUp > 0) player.earUp -= delta * 2;
+      if (player.earUp < 0) player.earUp += delta * 2;
+
+      // Piscar
+      player.blinkTimer += delta;
+      if (player.blinkTimer > 2.5) {
+        player.blink = true;
+        player.blinkTimer = 0;
+        setTimeout(() => { player.blink = false; }, 120);
+      }
+
+      // Rastro de poeira
+      trail.push({ x: player.x, y: player.y + 25, life: 0.5 });
+      for (let i = trail.length - 1; i >= 0; i--) {
+        trail[i].life -= delta;
+        if (trail[i].life <= 0) trail.splice(i, 1);
+      }
 
       spawnTimer++;
       if (spawnTimer >= spawnInterval) {
@@ -307,21 +365,49 @@ function desbloquearAudio() {
       for (let i = objects.length - 1; i >= 0; i--) {
         const o = objects[i];
         o.y += o.speed;
+        o.pulse += delta * 4;
 
         if (checkCollision(o)) {
           if (o.type === 'fofu') {
             score += 10;
             updateUI();
-            addParticles(laneX(o.lane), o.y, '#ffb347', 8);
+            addParticles(laneX(o.lane), o.y, '#ffb347', 10, 6);
             tocar(somLatido);
+            player.earUp = 1;
             objects.splice(i, 1);
             continue;
+          } else if (o.type === 'sombrio') {
+            if (o.health > 1) {
+              // SomBrio Grande: primeiro toque só afasta um pouco
+              o.health--;
+              addParticles(laneX(o.lane), o.y, '#a050ff', 8, 5);
+              tocar(somWhoosh);
+              // Empurra o SomBrio para cima para dar tempo
+              o.y -= 80;
+              continue;
+            }
+            lives -= o.dano;
+            updateUI();
+            addParticles(laneX(o.lane), o.y, '#8040c0', 14, 7);
+            tocar(somWhoosh);
+            vibrar(200);
+            player.invencivel = 30;
+            player.earUp = -1;
+            objects.splice(i, 1);
+            if (lives <= 0) {
+              gameOver();
+              return;
+            }
+            continue;
           } else {
+            // Pedra
             lives--;
             updateUI();
-            addParticles(laneX(o.lane), o.y, '#8040c0', 12);
-            tocar(o.type === 'sombrio' ? somWhoosh : somTropeco);
+            addParticles(laneX(o.lane), o.y, '#888888', 10, 5);
+            tocar(somTropeco);
             vibrar(200);
+            player.invencivel = 30;
+            player.earUp = -1;
             objects.splice(i, 1);
             if (lives <= 0) {
               gameOver();
@@ -387,31 +473,82 @@ function desbloquearAudio() {
         ctx.stroke();
       }
 
+      // Rastro de poeira
+      for (const t of trail) {
+        ctx.globalAlpha = Math.max(0, t.life * 0.6);
+        ctx.fillStyle = '#6b5a4a';
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Objetos
       for (const o of objects) {
         const x = laneX(o.lane);
+        const pulse = 1 + Math.sin(o.pulse) * 0.08;
+
         if (o.type === 'fofu') {
-          const glow = ctx.createRadialGradient(x, o.y, 2, x, o.y, o.w);
+          const r = o.w * pulse;
+          const glow = ctx.createRadialGradient(x, o.y, 2, x, o.y, r);
           glow.addColorStop(0, '#ffe4b5');
           glow.addColorStop(0.5, '#ffb347');
           glow.addColorStop(1, 'rgba(255,180,71,0)');
           ctx.fillStyle = glow;
           ctx.beginPath();
-          ctx.arc(x, o.y, o.w, 0, Math.PI * 2);
+          ctx.arc(x, o.y, r, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#fff8e7';
           ctx.beginPath();
           ctx.arc(x - 6, o.y - 6, 4, 0, Math.PI * 2);
           ctx.fill();
         } else if (o.type === 'sombrio') {
-          ctx.fillStyle = 'rgba(80, 40, 120, 0.85)';
+          const r = o.w / 2;
+          if (o.subtipo === 'rapido') {
+            ctx.fillStyle = 'rgba(50, 20, 80, 0.95)';
+          } else if (o.subtipo === 'grande') {
+            // Aura para o SomBrio Grande
+            const aura = ctx.createRadialGradient(x, o.y, r * 0.5, x, o.y, r * 1.5);
+            aura.addColorStop(0, 'rgba(160, 50, 255, 0.4)');
+            aura.addColorStop(1, 'rgba(160, 50, 255, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(x, o.y, r * 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(100, 20, 160, 0.95)';
+          } else {
+            ctx.fillStyle = 'rgba(80, 40, 120, 0.85)';
+          }
+
+          // Corpo com formato irregular (pulsante)
           ctx.beginPath();
-          ctx.arc(x, o.y, o.w / 2, 0, Math.PI * 2);
+          for (let a = 0; a < Math.PI * 2; a += 0.4) {
+            const rr = r * (0.9 + Math.sin(a * 3 + o.pulse) * 0.1);
+            const px = x + Math.cos(a) * rr;
+            const py = o.y + Math.sin(a) * rr;
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = '#ffdd00';
+
+          // Olhos
+          const eyeColor = o.subtipo === 'grande' ? '#ff3030' : '#ffdd00';
+          ctx.fillStyle = eyeColor;
+          const eyeR = o.subtipo === 'grande' ? 7 : 5;
           ctx.beginPath();
-          ctx.arc(x - 8, o.y - 4, 5, 0, Math.PI * 2);
-          ctx.arc(x + 8, o.y - 4, 5, 0, Math.PI * 2);
+          ctx.arc(x - r * 0.3, o.y - r * 0.15, eyeR, 0, Math.PI * 2);
+          ctx.arc(x + r * 0.3, o.y - r * 0.15, eyeR, 0, Math.PI * 2);
           ctx.fill();
+
+          // Se for Grande e já levou um toque, mostra "vida"
+          if (o.subtipo === 'grande' && o.health === 1) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, o.y, r * 0.9, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         } else {
           ctx.fillStyle = '#6b6b7a';
           ctx.beginPath();
@@ -434,37 +571,69 @@ function desbloquearAudio() {
       }
       ctx.globalAlpha = 1;
 
-      // Feijão
+      // Feijão (com animação)
       const px = player.x;
-      const py = player.y;
+      const py = player.y + Math.sin(player.bob) * 3; // balanço de corrida
+
+      // Pisca quando invencível
+      if (player.invencivel > 0 && Math.floor(player.invencivel / 3) % 2 === 0) {
+        ctx.globalAlpha = 0.4;
+      }
+
+      // Corpo
       ctx.fillStyle = '#c49a6c';
       ctx.beginPath();
       ctx.ellipse(px, py, player.w / 2, player.h / 2, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Orelhas (reagem ao estado)
+      const earOffset = player.earUp * 6;
       ctx.fillStyle = '#b0885a';
       ctx.beginPath();
-      ctx.ellipse(px - 22, py - 28, 14, 18, -0.3, 0, Math.PI * 2);
-      ctx.ellipse(px + 22, py - 28, 14, 18, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(px - 22, py - 28 - earOffset, 14, 18, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(px + 22, py - 28 - earOffset, 14, 18, 0.3, 0, Math.PI * 2);
       ctx.fill();
+
+      // Olhos (piscam)
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(px - 14, py - 8, 12, 0, Math.PI * 2);
-      ctx.arc(px + 14, py - 8, 12, 0, Math.PI * 2);
+      if (player.blink) {
+        ctx.ellipse(px - 14, py - 8, 12, 3, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + 14, py - 8, 12, 3, 0, 0, Math.PI * 2);
+      } else {
+        ctx.arc(px - 14, py - 8, 12, 0, Math.PI * 2);
+        ctx.arc(px + 14, py - 8, 12, 0, Math.PI * 2);
+      }
       ctx.fill();
-      ctx.fillStyle = '#1a1a2e';
-      ctx.beginPath();
-      ctx.arc(px - 12, py - 6, 7, 0, Math.PI * 2);
-      ctx.arc(px + 16, py - 6, 7, 0, Math.PI * 2);
-      ctx.fill();
+
+      if (!player.blink) {
+        ctx.fillStyle = '#1a1a2e';
+        ctx.beginPath();
+        ctx.arc(px - 12, py - 6, 7, 0, Math.PI * 2);
+        ctx.arc(px + 16, py - 6, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Nariz
       ctx.fillStyle = '#2a2a3e';
       ctx.beginPath();
       ctx.ellipse(px, py + 6, 8, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Boca (feliz ou triste)
       ctx.strokeStyle = '#2a2a3e';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(px, py + 12, 10, 0.2, Math.PI - 0.2);
+      if (player.earUp < -0.3) {
+        // Triste
+        ctx.arc(px, py + 20, 10, Math.PI + 0.2, Math.PI * 2 - 0.2);
+      } else {
+        // Feliz
+        ctx.arc(px, py + 12, 10, 0.2, Math.PI - 0.2);
+      }
       ctx.stroke();
+
+      ctx.globalAlpha = 1;
     }
 
     let lastTime = performance.now();
@@ -514,7 +683,7 @@ function desbloquearAudio() {
     });
 
     document.getElementById('start-btn').addEventListener('click', () => {
-      desbloquearAudio();   // <- nova linha
+      desbloquearAudio();
       document.getElementById('start-screen').style.display = 'none';
       resetGame();
       state = STATE.PLAYING;
@@ -522,7 +691,7 @@ function desbloquearAudio() {
     });
 
     document.getElementById('restart-btn').addEventListener('click', () => {
-      desbloquearAudio();   // <- nova linha
+      desbloquearAudio();
       document.getElementById('game-over-screen').style.display = 'none';
       resetGame();
       state = STATE.PLAYING;
@@ -530,8 +699,7 @@ function desbloquearAudio() {
     });
 
     document.getElementById('continue-btn').addEventListener('click', () => {
-      desbloquearAudio();   // <- nova linha
-      // Abre o canal do YouTube em nova aba e dá 1 coração de volta
+      desbloquearAudio();
       window.open('https://www.youtube.com/@seucanal', '_blank');
       lives = 1;
       updateUI();
@@ -542,7 +710,6 @@ function desbloquearAudio() {
 
     window.addEventListener('resize', resize);
     resize();
-    
     resetGame();
     requestAnimationFrame(loop);
   </script>
