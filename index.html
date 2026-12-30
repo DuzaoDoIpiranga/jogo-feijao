@@ -182,7 +182,7 @@
     function makeAudio(src) {
       try {
         const a = new Audio(src);
-        a.addEventListener('error', () => {});
+       a.addEventListener('error', () => console.warn('Falha ao carregar áudio:', src));
         return a;
       } catch (e) { return null; }
     }
@@ -199,6 +199,18 @@ if (somMusica) somMusica.loop = true;
       if (!audio) return;
       try { audio.currentTime = 0; audio.play().catch(() => {}); } catch (e) {}
     }
+
+    let audioDesbloqueado = false;
+function desbloquearAudio() {
+  if (audioDesbloqueado) return;
+  audioDesbloqueado = true;
+  [somLatido, somMiado, somWhoosh, somTropeco, somGameOver].forEach(a => {
+    if (!a) return;
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
+            .catch(() => { a.muted = false; });
+  });
+}
 
     // ===== VIBRAÇÃO =====
     function vibrar(ms) {
@@ -503,6 +515,7 @@ if (somMusica) somMusica.loop = true;
     });
 
     document.getElementById('start-btn').addEventListener('click', () => {
+      desbloquearAudio();   // <- nova linha
       document.getElementById('start-screen').style.display = 'none';
       resetGame();
       state = STATE.PLAYING;
@@ -510,6 +523,7 @@ if (somMusica) somMusica.loop = true;
     });
 
     document.getElementById('restart-btn').addEventListener('click', () => {
+      desbloquearAudio();   // <- nova linha
       document.getElementById('game-over-screen').style.display = 'none';
       resetGame();
       state = STATE.PLAYING;
@@ -517,6 +531,7 @@ if (somMusica) somMusica.loop = true;
     });
 
     document.getElementById('continue-btn').addEventListener('click', () => {
+      desbloquearAudio();   // <- nova linha
       // Abre o canal do YouTube em nova aba e dá 1 coração de volta
       window.open('https://www.youtube.com/@seucanal', '_blank');
       lives = 1;
