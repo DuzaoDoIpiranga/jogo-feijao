@@ -133,8 +133,9 @@
       <h1>😴 Feijão cansou!</h1>
       <p class="subtitle" id="final-score">Pontuação: 0</p>
       <p class="subtitle" id="best-score-over" style="color:#ffb347;">🏆 Recorde: 0</p>
-      <button id="continue-btn" style="background:#ff6b6b; color:#fff;">🎁 CONTINUAR (1 coração)</button>
       <button id="restart-btn">TENTAR DE NOVO</button>
+      <button id="continue-btn" style="background:#ff6b6b; color:#fff;">🎁 CONTINUAR (1 coração)</button>
+      <p style="color:#888; font-size:11px; margin-top:8px;">O botão "Continuar" abre o canal do YouTube e dá 1 coração de volta.</p>
     </div>
     <canvas id="game-canvas"></canvas>
   </div>
@@ -168,13 +169,13 @@
     const player = {
       x: 0, y: 0, w: 70, h: 70, targetX: 0,
       bob: 0, blinkTimer: 0, blink: false,
-      invencivel: 0, // frames de invencibilidade após bater
-      earUp: 0 // 0 = normal, 1 = feliz, -1 = triste
+      invencivel: 0,
+      earUp: 0
     };
 
     let objects = [];
     let particles = [];
-    let trail = []; // rastro de poeira do Feijão
+    let trail = [];
     let baseSpeed = 2.2;
     let spawnTimer = 0;
     let spawnInterval = 55;
@@ -183,6 +184,7 @@
     let caquiHintLane = -1;
 
     let touchStartX = 0;
+    let pausadoPorFoco = false;
 
     // ===== SONS =====
     function makeAudio(src) {
@@ -249,6 +251,7 @@
       player.blinkTimer = 0;
       player.invencivel = 0;
       player.earUp = 0;
+      pausadoPorFoco = false;
       updateUI();
     }
 
@@ -258,11 +261,8 @@
       document.getElementById('best-score-start').textContent = bestScore;
     }
 
-    // ===== TIPOS DE SOMBRIO =====
     function escolherTipoSombrio() {
-      // A partir de 1000 pontos, chance de SomBrio Grande
       if (score >= 1000 && Math.random() < 0.35) return 'grande';
-      // A partir de 500 pontos, chance de SomBrio Rápido
       if (score >= 500 && Math.random() < 0.5) return 'rapido';
       return 'comum';
     }
@@ -330,18 +330,17 @@
 
     function update(delta) {
       if (state !== STATE.PLAYING) return;
+      if (pausadoPorFoco) return;
 
       baseSpeed += 0.0008;
       spawnInterval = Math.max(28, 55 - score * 0.15);
 
-      // Feijão: movimento suave + balanço de corrida
       player.x += (player.targetX - player.x) * 0.25;
       player.bob += delta * 12;
       if (player.invencivel > 0) player.invencivel--;
       if (player.earUp > 0) player.earUp -= delta * 2;
       if (player.earUp < 0) player.earUp += delta * 2;
 
-      // Piscar
       player.blinkTimer += delta;
       if (player.blinkTimer > 2.5) {
         player.blink = true;
@@ -349,7 +348,6 @@
         setTimeout(() => { player.blink = false; }, 120);
       }
 
-      // Rastro de poeira
       trail.push({ x: player.x, y: player.y + 25, life: 0.5 });
       for (let i = trail.length - 1; i >= 0; i--) {
         trail[i].life -= delta;
@@ -378,11 +376,9 @@
             continue;
           } else if (o.type === 'sombrio') {
             if (o.health > 1) {
-              // SomBrio Grande: primeiro toque só afasta um pouco
               o.health--;
               addParticles(laneX(o.lane), o.y, '#a050ff', 8, 5);
               tocar(somWhoosh);
-              // Empurra o SomBrio para cima para dar tempo
               o.y -= 80;
               continue;
             }
@@ -400,7 +396,6 @@
             }
             continue;
           } else {
-            // Pedra
             lives--;
             updateUI();
             addParticles(laneX(o.lane), o.y, '#888888', 10, 5);
@@ -422,7 +417,6 @@
         }
       }
 
-      // Partículas
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx;
@@ -473,7 +467,6 @@
         ctx.stroke();
       }
 
-      // Rastro de poeira
       for (const t of trail) {
         ctx.globalAlpha = Math.max(0, t.life * 0.6);
         ctx.fillStyle = '#6b5a4a';
@@ -483,7 +476,6 @@
       }
       ctx.globalAlpha = 1;
 
-      // Objetos
       for (const o of objects) {
         const x = laneX(o.lane);
         const pulse = 1 + Math.sin(o.pulse) * 0.08;
@@ -507,7 +499,6 @@
           if (o.subtipo === 'rapido') {
             ctx.fillStyle = 'rgba(50, 20, 80, 0.95)';
           } else if (o.subtipo === 'grande') {
-            // Aura para o SomBrio Grande
             const aura = ctx.createRadialGradient(x, o.y, r * 0.5, x, o.y, r * 1.5);
             aura.addColorStop(0, 'rgba(160, 50, 255, 0.4)');
             aura.addColorStop(1, 'rgba(160, 50, 255, 0)');
@@ -520,7 +511,6 @@
             ctx.fillStyle = 'rgba(80, 40, 120, 0.85)';
           }
 
-          // Corpo com formato irregular (pulsante)
           ctx.beginPath();
           for (let a = 0; a < Math.PI * 2; a += 0.4) {
             const rr = r * (0.9 + Math.sin(a * 3 + o.pulse) * 0.1);
@@ -532,7 +522,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // Olhos
           const eyeColor = o.subtipo === 'grande' ? '#ff3030' : '#ffdd00';
           ctx.fillStyle = eyeColor;
           const eyeR = o.subtipo === 'grande' ? 7 : 5;
@@ -541,7 +530,6 @@
           ctx.arc(x + r * 0.3, o.y - r * 0.15, eyeR, 0, Math.PI * 2);
           ctx.fill();
 
-          // Se for Grande e já levou um toque, mostra "vida"
           if (o.subtipo === 'grande' && o.health === 1) {
             ctx.strokeStyle = 'rgba(255,255,255,0.6)';
             ctx.lineWidth = 2;
@@ -561,7 +549,6 @@
         }
       }
 
-      // Partículas
       for (const p of particles) {
         ctx.globalAlpha = Math.max(0, p.life * 2);
         ctx.fillStyle = p.color;
@@ -571,22 +558,18 @@
       }
       ctx.globalAlpha = 1;
 
-      // Feijão (com animação)
       const px = player.x;
-      const py = player.y + Math.sin(player.bob) * 3; // balanço de corrida
+      const py = player.y + Math.sin(player.bob) * 3;
 
-      // Pisca quando invencível
       if (player.invencivel > 0 && Math.floor(player.invencivel / 3) % 2 === 0) {
         ctx.globalAlpha = 0.4;
       }
 
-      // Corpo
       ctx.fillStyle = '#c49a6c';
       ctx.beginPath();
       ctx.ellipse(px, py, player.w / 2, player.h / 2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Orelhas (reagem ao estado)
       const earOffset = player.earUp * 6;
       ctx.fillStyle = '#b0885a';
       ctx.beginPath();
@@ -594,7 +577,6 @@
       ctx.ellipse(px + 22, py - 28 - earOffset, 14, 18, 0.3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Olhos (piscam)
       ctx.fillStyle = '#fff';
       ctx.beginPath();
       if (player.blink) {
@@ -614,21 +596,17 @@
         ctx.fill();
       }
 
-      // Nariz
       ctx.fillStyle = '#2a2a3e';
       ctx.beginPath();
       ctx.ellipse(px, py + 6, 8, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Boca (feliz ou triste)
       ctx.strokeStyle = '#2a2a3e';
       ctx.lineWidth = 2;
       ctx.beginPath();
       if (player.earUp < -0.3) {
-        // Triste
         ctx.arc(px, py + 20, 10, Math.PI + 0.2, Math.PI * 2 - 0.2);
       } else {
-        // Feliz
         ctx.arc(px, py + 12, 10, 0.2, Math.PI - 0.2);
       }
       ctx.stroke();
@@ -700,12 +678,21 @@
 
     document.getElementById('continue-btn').addEventListener('click', () => {
       desbloquearAudio();
+      pausadoPorFoco = true;
       window.open('https://www.youtube.com/@beneditoeduardo3894', '_blank');
       lives = 1;
       updateUI();
       document.getElementById('game-over-screen').style.display = 'none';
       state = STATE.PLAYING;
       if (somMusica) { try { somMusica.play().catch(() => {}); } catch (e) {} }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state === STATE.PLAYING) {
+        pausadoPorFoco = true;
+      } else if (!document.hidden && state === STATE.PLAYING) {
+        pausadoPorFoco = false;
+      }
     });
 
     window.addEventListener('resize', resize);
@@ -715,4 +702,3 @@
   </script>
 </body>
 </html>
-
