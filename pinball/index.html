@@ -196,19 +196,19 @@
       if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} }
     }
 
-    // ===== INICIALIZAÇÃO =====
-
-    let audioDesbloqueado = false;
-function desbloquearAudio() {
-  if (audioDesbloqueado) return;
-  audioDesbloqueado = true;
-  [somLatido, somMiado, somWhoosh, somTropeco, somGameOver].forEach(a => {
+        let audioDesbloqueado = false;
+    function desbloquearAudio() {
+    if (audioDesbloqueado) return;
+      audioDesbloqueado = true;
+     [somLatido, somMiado, somWhoosh, somTropeco, somGameOver].forEach(a => {
     if (!a) return;
-    a.muted = true;
-    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
+     a.muted = true;
+     a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
             .catch(() => { a.muted = false; });
   });
 }
+
+    // ===== INICIALIZAÇÃO =====
     
     function setupLevel() {
       bumpers = [];
@@ -302,7 +302,7 @@ function desbloquearAudio() {
     const speed = f.active ? 10 : 5;
     ball.vx = nx * speed + (f.active ? (f === flipperL ? 4 : -4) : 0);
     ball.vy = ny * speed - (f.active ? 7 : 2);
-    if (f.active) tocar(somFlipper);
+    if (f.active) tocar(somLatido);
   }
 }
 
