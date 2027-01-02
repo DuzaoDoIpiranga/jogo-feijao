@@ -129,10 +129,10 @@
         const fy = H - Math.max(70, H * 0.12);
         flipperL.y = fy;
         flipperR.y = fy;
-        flipperL.x = W * 0.28;
-        flipperR.x = W * 0.72;
-        flipperL.len = Math.max(70, W * 0.28);
-        flipperR.len = Math.max(70, W * 0.28);
+        flipperL.x = W * 0.22;
+        flipperR.x = W * 0.78;
+        flipperL.len = Math.max(70, W * 0.22);
+        flipperR.len = Math.max(70, W * 0.22);
       }
     }
 
@@ -179,13 +179,17 @@
         return a;
       } catch (e) { return null; }
     }
-   const somLatido = makeAudio('../sons/latido.mp3');
+  const somLatido = makeAudio('../sons/latido.mp3');
 const somMiado = makeAudio('../sons/miado.mp3');
 const somWhoosh = makeAudio('../sons/whoosh.mp3');
 const somTropeco = makeAudio('../sons/tropeco.mp3');
 const somGameOver = makeAudio('../sons/gameover.mp3');
 const somMusica = makeAudio('../sons/musical.mp3');
-   if (somMusica) somMusica.loop = true;
+if (somMusica) somMusica.loop = true;
+
+// Reaproveita sons existentes para bumper e combo
+const somBumper = somWhoosh;
+const somCombo = somMiado;
 
     function tocar(a) {
       if (!a) return;
@@ -293,16 +297,21 @@ const somMusica = makeAudio('../sons/musical.mp3');
   const hitRadius = ball.r + 10; // espessura do flipper
 
   if (dist < hitRadius) {
-    const nx = distX / (dist || 1);
-    const ny = distY / (dist || 1);
-    // Empurra a bola para fora do flipper
-    ball.x = closestX + nx * hitRadius;
-    ball.y = closestY + ny * hitRadius;
-    // Rebate com força
-    const speed = f.active ? 10 : 5;
-    ball.vx = nx * speed + (f.active ? (f === flipperL ? 4 : -4) : 0);
-    ball.vy = ny * speed - (f.active ? 7 : 2);
-    if (f.active) tocar(somLatido);
+  const nx = distX / (dist || 1);
+  const ny = distY / (dist || 1);
+  ball.x = closestX + nx * hitRadius;
+  ball.y = closestY + ny * hitRadius;
+
+  if (f.active) {
+    ball.vx = nx * 10 + (f === flipperL ? 4 : -4);
+    ball.vy = ny * 10 - 7;
+    tocar(somLatido);
+  } else {
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) {
+      ball.vx -= 1.5 * vn * nx;
+      ball.vy -= 1.5 * vn * ny;
+    }
   }
 }
 
@@ -679,6 +688,18 @@ const somMusica = makeAudio('../sons/musical.mp3');
       flipperR.active = false;
       charging = false;
     }, { passive: true });
+
+   canvas.addEventListener('mousedown', (e) => {
+  if (state !== STATE.PLAYING) return;
+  const x = e.clientX - canvas.getBoundingClientRect().left;
+  if (!launched) { charging = true; launchCharge = 0; return; }
+  if (x < W / 2) flipperL.active = true; else flipperR.active = true;
+});
+window.addEventListener('mouseup', () => {
+  if (charging) { launchBall(); return; }
+  flipperL.active = false;
+  flipperR.active = false;
+});
 
     document.addEventListener('keydown', (e) => {
       if (state !== STATE.PLAYING) return;
