@@ -297,25 +297,27 @@ const somCombo  = somMiado;
   const dist = Math.hypot(distX, distY);
   const hitRadius = ball.r + 10; // espessura do flipper
 
-  if (dist < hitRadius) {
-  const nx = distX / (dist || 1);
-  const ny = distY / (dist || 1);
-  ball.x = closestX + nx * hitRadius;
-  ball.y = closestY + ny * hitRadius;
+    if (dist < hitRadius) {
+    const nx = distX / (dist || 1);
+    const ny = distY / (dist || 1);
+    ball.x = closestX + nx * hitRadius;
+    ball.y = closestY + ny * hitRadius;
 
-  if (f.active) {
-    ball.vx = nx * 10 + (f === flipperL ? 4 : -4);
-    ball.vy = ny * 10 - 7;
-    tocar(somLatido);
-  } else {
-    const vn = ball.vx * nx + ball.vy * ny;
-    if (vn < 0) {
-      ball.vx -= 1.5 * vn * nx;
-      ball.vy -= 1.5 * vn * ny;
+    if (f.active) {
+      ball.vx = nx * 10 + (f === flipperL ? 4 : -4);
+      ball.vy = ny * 10 - 7;
+      tocar(somLatido);
+    } else {
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) {
+        ball.vx -= 1.5 * vn * nx;
+        ball.vy -= 1.5 * vn * ny;
+      }
     }
   }
-}
+}   // <-- NOVA: fecha a função collideFlipper
 
+function updateBall(delta) {
     function updateBall(delta) {
       if (!launched) {
         if (charging) launchCharge = Math.min(1, launchCharge + 0.03);
@@ -675,14 +677,15 @@ const somCombo  = somMiado;
     }, { passive: true });
 
     canvas.addEventListener('touchend', (e) => {
-      if (state !== STATE.PLAYING) return;
-      if (charging) {
-        launchBall();
-        return;
-      }
-      flipperL.active = false;
-      flipperR.active = false;
-    }, { passive: true });
+  e.preventDefault();
+  if (state !== STATE.PLAYING) return;
+  if (charging) {
+    launchBall();
+    return;
+  }
+  flipperL.active = false;
+  flipperR.active = false;
+}, { passive: false });
 
     canvas.addEventListener('touchcancel', () => {
       flipperL.active = false;
