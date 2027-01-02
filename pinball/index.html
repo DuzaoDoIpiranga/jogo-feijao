@@ -108,6 +108,15 @@
     </div>
     <canvas id="game-canvas"></canvas>
   </div>
+
+  <script>
+window.addEventListener('error', function (e) {
+  document.body.insertAdjacentHTML('afterbegin',
+    '<pre style="position:fixed;z-index:99;top:0;left:0;right:0;background:#900;color:#fff;font-size:12px;padding:8px;white-space:pre-wrap">ERRO: '
+    + e.message + ' (linha ' + e.lineno + ')</pre>');
+});
+</script>
+  
   <script>
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
