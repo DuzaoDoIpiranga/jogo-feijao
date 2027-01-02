@@ -179,13 +179,13 @@
         return a;
       } catch (e) { return null; }
     }
-    const somFlipper = makeAudio('../sons/latido.mp3');
-    const somBumper = makeAudio('../sons/whoosh.mp3');
-    const somCombo = makeAudio('../sons/miado.mp3');
-    const somGameOver = makeAudio('../sons/gameover.mp3');
-    const somMusica = makeAudio('../sons/musical.mp3');
-    const somTropeco = makeAudio('../sons/tropeco.mp3');
-    if (somMusica) somMusica.loop = true;
+   const somLatido = makeAudio('../sons/latido.mp3');
+   const somMiado = makeAudio('../sons/miado.mp3');
+   const somWhoosh = makeAudio('../sons/whoosh.mp3');
+   const somTropeco = makeAudio('../sons/tropeco.mp3');
+   const somGameOver = makeAudio('../sons/gameover.mp3');
+   const somMusica = makeAudio('../sons/musical.mp3');
+   if (somMusica) somMusica.loop = true;
 
     function tocar(a) {
       if (!a) return;
@@ -687,6 +687,7 @@
 
     // ===== BOTÕES =====
     document.getElementById('start-btn').addEventListener('click', () => {
+      desbloquearAudio();   // <- adicione esta linha
       document.getElementById('start-screen').style.display = 'none';
       resetGame();
       state = STATE.PLAYING;
@@ -695,6 +696,7 @@
     });
 
     document.getElementById('restart-btn').addEventListener('click', () => {
+      desbloquearAudio();   // <- adicione esta linha
       document.getElementById('game-over-screen').style.display = 'none';
       resetGame();
       state = STATE.PLAYING;
@@ -703,6 +705,7 @@
     });
 
     document.getElementById('continue-btn').addEventListener('click', () => {
+      desbloquearAudio();   // <- adicione esta linha
       paused = true;
       window.open('https://www.youtube.com/@beneditoeduardo3894', '_blank');
       lives = 1;
