@@ -179,12 +179,12 @@
         return a;
       } catch (e) { return null; }
     }
-    const somFlipper = makeAudio('sounds/latido.mp3');
-    const somBumper = makeAudio('sounds/whoosh.mp3');
-    const somCombo = makeAudio('sounds/miado.mp3');
-    const somGameOver = makeAudio('sounds/gameover.mp3');
-    const somMusica = makeAudio('sounds/musical.mp3');
-    const somTropeco = makeAudio('sounds/tropeco.mp3');
+    const somFlipper = makeAudio('../sons/latido.mp3');
+    const somBumper = makeAudio('../sons/whoosh.mp3');
+    const somCombo = makeAudio('../sons/miado.mp3');
+    const somGameOver = makeAudio('../sons/gameover.mp3');
+    const somMusica = makeAudio('../sons/musical.mp3');
+    const somTropeco = makeAudio('../sons/tropeco.mp3');
     if (somMusica) somMusica.loop = true;
 
     function tocar(a) {
@@ -264,23 +264,34 @@
       return { x: f.x + Math.cos(f.angle) * f.len, y: f.y + Math.sin(f.angle) * f.len };
     }
 
-    function collideFlipper(f) {
-      const tip = flipperTip(f);
-      const dx = ball.x - tip.x;
-      const dy = ball.y - tip.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < ball.r + 8) {
-        // empurra a bola
-        const nx = dx / (dist || 1);
-        const ny = dy / (dist || 1);
-        ball.x = tip.x + nx * (ball.r + 8);
-        ball.y = tip.y + ny * (ball.r + 8);
-        const speed = 7;
-        ball.vx = nx * speed + (f.active ? (f === flipperL ? 4 : -4) : 0);
-        ball.vy = ny * speed - (f.active ? 6 : 2);
-        if (f.active) tocar(somFlipper);
-      }
-    }
+ function collideFlipper(f) {
+  const tip = flipperTip(f);
+  // Distância da bola ao segmento de reta (f.x, f.y) -> (tip.x, tip.y)
+  const dx = tip.x - f.x;
+  const dy = tip.y - f.y;
+  const len2 = dx * dx + dy * dy;
+  let t = ((ball.x - f.x) * dx + (ball.y - f.y) * dy) / (len2 || 1);
+  t = Math.max(0, Math.min(1, t));
+  const closestX = f.x + t * dx;
+  const closestY = f.y + t * dy;
+  const distX = ball.x - closestX;
+  const distY = ball.y - closestY;
+  const dist = Math.hypot(distX, distY);
+  const hitRadius = ball.r + 10; // espessura do flipper
+
+  if (dist < hitRadius) {
+    const nx = distX / (dist || 1);
+    const ny = distY / (dist || 1);
+    // Empurra a bola para fora do flipper
+    ball.x = closestX + nx * hitRadius;
+    ball.y = closestY + ny * hitRadius;
+    // Rebate com força
+    const speed = f.active ? 10 : 5;
+    ball.vx = nx * speed + (f.active ? (f === flipperL ? 4 : -4) : 0);
+    ball.vy = ny * speed - (f.active ? 7 : 2);
+    if (f.active) tocar(somFlipper);
+  }
+}
 
     function updateBall(delta) {
       if (!launched) {
