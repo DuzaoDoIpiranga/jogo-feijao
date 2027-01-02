@@ -180,11 +180,11 @@
       } catch (e) { return null; }
     }
    const somLatido = makeAudio('../sons/latido.mp3');
-   const somMiado = makeAudio('../sons/miado.mp3');
-   const somWhoosh = makeAudio('../sons/whoosh.mp3');
-   const somTropeco = makeAudio('../sons/tropeco.mp3');
-   const somGameOver = makeAudio('../sons/gameover.mp3');
-   const somMusica = makeAudio('../sons/musical.mp3');
+const somMiado = makeAudio('../sons/miado.mp3');
+const somWhoosh = makeAudio('../sons/whoosh.mp3');
+const somTropeco = makeAudio('../sons/tropeco.mp3');
+const somGameOver = makeAudio('../sons/gameover.mp3');
+const somMusica = makeAudio('../sons/musical.mp3');
    if (somMusica) somMusica.loop = true;
 
     function tocar(a) {
@@ -365,7 +365,7 @@
           score += 50;
           updateUI();
           addParticles(p.x, p.y, '#ffb347', 10, 6);
-          tocar(somFlipper);
+          tocar(somLatido);
           portals.splice(i, 1);
         }
       }
@@ -619,7 +619,7 @@
       launched = true;
       launchCharge = 0;
       charging = false;
-      tocar(somFlipper);
+      tocar(somLatido);
       vibrar(50);
     }
 
@@ -643,7 +643,7 @@
       ball.vx += (Math.random() - 0.5) * 3;
       ball.vy -= 2;
       shake = 6;
-      tocar(somFlipper);
+      tocar(somLatido);
       vibrar(30);
     }
 
