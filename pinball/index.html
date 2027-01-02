@@ -197,6 +197,19 @@
     }
 
     // ===== INICIALIZAÇÃO =====
+
+    let audioDesbloqueado = false;
+function desbloquearAudio() {
+  if (audioDesbloqueado) return;
+  audioDesbloqueado = true;
+  [somLatido, somMiado, somWhoosh, somTropeco, somGameOver].forEach(a => {
+    if (!a) return;
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
+            .catch(() => { a.muted = false; });
+  });
+}
+    
     function setupLevel() {
       bumpers = [];
       const cols = W > 360 ? 3 : 2;
